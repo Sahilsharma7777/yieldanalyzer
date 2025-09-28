@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dobby Yield Optimizer</title>
+  <style>
+    :root{
+      --bg: #ffffff;
+      --text: #0a0a0a;
+      --muted: #6b7280;
+      --border: #111111;
+      --soft: #e5e7eb;
+      --accent: #111111;
+      --ok: #16a34a;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text); background: var(--bg);
+    }
+    body::before{
+      content:""; position:fixed; inset:0; z-index:-1;
+      background:url('background.png') center/cover no-repeat fixed; opacity:.08;
+    }
+    .wrap{min-height:100%; display:flex; align-items:center; justify-content:center; padding:32px}
+    .card{
+      width:min(1200px,100%); background:#fff;
+      border:2.5px solid var(--border); border-radius:26px;
+      box-shadow:0 24px 80px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.8);
+      overflow:hidden
+    }
+
+    .header{padding:34px 30px 4px; text-align:center}
+    .logo{width:72px; height:72px; display:block; margin:0 auto 12px; border-radius:16px; object-fit:cover}
+    h1{margin:0; font-size:34px; letter-spacing:-.02em; font-weight:900; color:#000}
+
+    .content{padding:20px 28px 28px; display:grid; gap:18px}
+
+    label{font-size:13px; color:var(--muted)}
+    input,select,textarea{
+      width:100%; padding:12px 14px; border:1px solid var(--soft); border-radius:14px;
+      background:#fff; color:var(--text); font-size:14px; outline:none;
+      transition:.15s border-color,.15s box-shadow,.15s transform
+    }
+    input:focus,select:focus,textarea:focus{border-color:#111; box-shadow:0 0 0 3px rgba(0,0,0,.07); transform:translateY(-1px)}
+    textarea{min-height:120px}
+    .center-input{ text-align:center; }
+
+    .grid{display:grid; grid-template-columns:1fr; gap:14px}
+    @media (min-width:1080px){ .grid{grid-template-columns:1.1fr .9fr} }
+
+    .panel{background:#fff; border:1px solid var(--soft); border-radius:16px; padding:16px}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .row-end{display:flex; gap:10px; justify-content:flex-end; align-items:center}
+
+    .btn{
+      appearance:none; border:2px solid #000; background:var(--accent); color:#fff;
+      padding:12px 16px; border-radius:12px; font-weight:800; cursor:pointer;
+      transition:.15s transform,.15s box-shadow
+    }
+    .btn:hover{transform:translateY(-1px); box-shadow:0 8px 18px rgba(0,0,0,.15)}
+    .btn:disabled{opacity:.6; cursor:not-allowed; transform:none; box-shadow:none}
+    .btn.ghost{background:#fff; color:#000}
+
+    .status{font-size:12px; color:var(--muted)}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
+
+    table{width:100%; border-collapse:separate; border-spacing:0}
+    th,td{padding:10px 12px; border-bottom:1px solid var(--soft); text-align:left; font-size:14px}
+    th{position:sticky; top:0; background:#fff; z-index:1}
+    tr:last-child td{border-bottom:none}
+    .pill{display:inline-block; padding:4px 8px; border:1px solid var(--soft); border-radius:999px; font-size:12px}
+    .scroll{overflow:auto; max-height:520px}
+
+    .output{white-space:pre-wrap; line-height:1.6; font-size:14.5px; max-height:520px; overflow:auto}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="Dobby Yield Optimizer">
+      <div class="header">
+        <img src="logo.png" alt="Logo" class="logo" />
+        <h1>Dobby Yield Optimizer</h1>
+      </div>
+
+      <div class="content">
+        <div class="grid">
+          <div class="panel">
+            <div class="row" style="justify-content:space-between; gap:12px">
+              <div style="flex:1">
+                <label for="dobbyKey">Dobby API Key</label>
+                <input id="dobbyKey" class="center-input" type="password" placeholder="fk-..." autocomplete="off" />
+              </div>
+              <div class="row" style="align-self:end">
+                <label class="status"><input type="checkbox" id="remember"/> Remember key</label>
+                <button class="btn" id="useKeyBtn" type="button">Use Key</button>
+                <button class="btn ghost" id="clearKeyBtn" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="status" id="keyState"></div>
+
+            <div class="row" style="margin-top:12px">
+              <div style="flex:1">
+                <label for="chains">Chains (comma-sep, optional)</label>
+                <input id="chains" class="center-input" placeholder="ethereum, arbitrum, base" />
+              </div>
+              <div style="width:140px">
+                <label for="minTvl">Min TVL ($)</label>
+                <input id="minTvl" type="number" value="1000000" />
+              </div>
+              <div style="width:140px">
+                <label for="minApy">Min APY (%)</label>
+                <input id="minApy" type="number" value="5" />
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:12px">
+              <div style="flex:1">
+                <label for="stable">Exposure</label>
+                <select id="stable">
+                  <option value="any" selected>Any</option>
+                  <option value="stable">Stablecoin only</option>
+                  <option value="nonstable">Exclude stablecoin</option>
+                </select>
+              </div>
+              <div style="flex:1">
+                <label for="sortBy">Sort By</label>
+                <select id="sortBy">
+                  <option value="apy">APY (desc)</option>
+                  <option value="tvlUsd">TVL (desc)</option>
+                  <option value="apyBase">Base APY (desc)</option>
+                  <option value="apyReward">Reward APY (desc)</option>
+                </select>
+              </div>
+              <div style="width:140px">
+                <label for="limit">Top N</label>
+                <input id="limit" type="number" value="30" />
+              </div>
+              <div class="row-end" style="flex:1">
+                <button class="btn" id="fetchBtn" type="button">Fetch Yields</button>
+              </div>
+            </div>
+            <div class="status" id="fetchState"></div>
+          </div>
+
+          <div class="panel" id="qaPanel" style="opacity:.6; pointer-events:none">
+            <label for="prompt">Question for Dobby</label>
+            <textarea id="prompt" placeholder="e.g., From these pools, which are safest vs riskiest? Recommend 2–3 conservative options and 2 higher-risk plays with risk controls."></textarea>
+            <div class="row-end" style="margin-top:10px">
+              <button class="btn" id="askBtn" type="button" disabled>Analyze with Dobby</button>
+              <button class="btn ghost" id="stopBtn" type="button" disabled>Stop</button>
+            </div>
+            <div class="status" id="dobbyState"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center">
+            <h3 style="margin:0; font-size:18px">Yield Pools</h3>
+            <span class="status" id="count"></span>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chain</th>
+                  <th>Project</th>
+                  <th>Pool</th>
+                  <th>Symbol</th>
+                  <th>APY</th>
+                  <th>Base</th>
+                  <th>Reward</th>
+                  <th>TVL (USD)</th>
+                  <th>Exposure</th>
+                </tr>
+              </thead>
+              <tbody id="tbody">
+                <tr><td colspan="9" class="status">No data yet. Click <strong>Fetch Yields</strong>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content:space-between; align-items:center">
+            <h3 style="margin:0; font-size:18px">Dobby Insights</h3>
+            <span class="status" id="insightMeta"></span>
+          </div>
+          <div class="output" id="insights"><span class="status">No insights yet.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const FIREWORKS_ENDPOINT = 'https://api.fireworks.ai/inference/v1/chat/completions';
+  const DOBBY_MODEL = 'accounts/sentientfoundation/models/dobby-unhinged-llama-3-3-70b-new';
+  const LLAMA_POOLS = 'https://yields.llama.fi/pools';
+
+  const els = {
+    dobbyKey: document.getElementById('dobbyKey'),
+    remember: document.getElementById('remember'),
+    useKeyBtn: document.getElementById('useKeyBtn'),
+    clearKeyBtn: document.getElementById('clearKeyBtn'),
+    keyState: document.getElementById('keyState'),
+    chains: document.getElementById('chains'),
+    minTvl: document.getElementById('minTvl'),
+    minApy: document.getElementById('minApy'),
+    stable: document.getElementById('stable'),
+    sortBy: document.getElementById('sortBy'),
+    limit: document.getElementById('limit'),
+    fetchBtn: document.getElementById('fetchBtn'),
+    fetchState: document.getElementById('fetchState'),
+    qaPanel: document.getElementById('qaPanel'),
+    prompt: document.getElementById('prompt'),
+    askBtn: document.getElementById('askBtn'),
+    stopBtn: document.getElementById('stopBtn'),
+    count: document.getElementById('count'),
+    tbody: document.getElementById('tbody'),
+    insights: document.getElementById('insights'),
+    insightMeta: document.getElementById('insightMeta'),
+    dobbyState: document.getElementById('dobbyState')
+  };
+
+  let key = '';
+  let poolsAll = [];
+  let controller = null;
+
+  try{
+    const stored = localStorage.getItem('dobby_api_key');
+    if(stored){ key = stored; els.dobbyKey.value = stored; els.remember.checked = true; enableQA(); setStatus(els.keyState,'Key loaded from storage.','ok'); }
+  }catch(e){}
+
+  els.useKeyBtn.addEventListener('click', ()=>{
+    key = (els.dobbyKey.value||'').trim();
+    if(!key){ setStatus(els.keyState,'Enter a valid Dobby key.','warn'); disableQA(); return; }
+    if(els.remember.checked){ try{ localStorage.setItem('dobby_api_key', key); }catch(e){} } else { try{ localStorage.removeItem('dobby_api_key'); }catch(e){} }
+    enableQA(); setStatus(els.keyState,'Key active.','ok');
+  });
+  els.clearKeyBtn.addEventListener('click', ()=>{
+    key=''; els.dobbyKey.value=''; try{ localStorage.removeItem('dobby_api_key'); }catch(e){}
+    disableQA(); setStatus(els.keyState,'Key cleared.','');
+  });
+
+  function enableQA(){ els.qaPanel.style.opacity='1'; els.qaPanel.style.pointerEvents='auto'; els.askBtn.disabled=false; }
+  function disableQA(){ els.qaPanel.style.opacity='.6'; els.qaPanel.style.pointerEvents='none'; els.askBtn.disabled=true; els.stopBtn.disabled=true; }
+  function setStatus(el, text, cls){ el.textContent = text; el.className = 'status' + (cls?(' '+cls):''); }
+
+  els.fetchBtn.addEventListener('click', fetchPools);
+
+  async function fetchPools(){
+    setStatus(els.fetchState,'Loading pools from DefiLlama…','');
+    try{
+      const r = await fetch(LLAMA_POOLS, { headers: { 'Accept':'application/json' } });
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const data = await r.json();
+      poolsAll = Array.isArray(data) ? data : (data?.data||[]);
+      const rows = filterAndSort(poolsAll);
+      renderTable(rows);
+      setStatus(els.fetchState, 'Loaded '+rows.length+' rows (after filters).','ok');
+    }catch(err){ setStatus(els.fetchState, 'Failed: '+err.message, 'err'); }
+  }
+
+  function filterAndSort(list){
+    const chains = (els.chains.value||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+    const minTvl = parseFloat(els.minTvl.value||'0')||0;
+    const minApy = parseFloat(els.minApy.value||'0')||0;
+    const exposureMode = els.stable.value; 
+
+    let rows = list.filter(p => {
+      const apy = Number(p.apy||0);
+      const tvl = Number(p.tvlUsd||0);
+      const chain = (p.chain||'').toLowerCase();
+      const isStable = !!p.stablecoin;
+
+      if(chains.length && !chains.includes(chain)) return false;
+      if(tvl < minTvl) return false;
+      if(apy < minApy) return false;
+      if(exposureMode==='stable' && !isStable) return false;
+      if(exposureMode==='nonstable' && isStable) return false;
+      return true;
+    });
+
+    const sortKey = els.sortBy.value;
+    rows.sort((a,b)=> Number(b[sortKey]||0) - Number(a[sortKey]||0));
+
+    const lim = Math.max(1, Math.min(1000, parseInt(els.limit.value||'30',10)));
+    rows = rows.slice(0, lim);
+
+    return rows;
+  }
+
+  function renderTable(rows){
+    els.tbody.innerHTML = '';
+    if(!rows.length){ els.tbody.innerHTML = '<tr><td colspan="9" class="status">No rows match your filters.</td></tr>'; els.count.textContent = '0 results'; return; }
+    els.count.textContent = rows.length + ' results';
+    const frag = document.createDocumentFragment();
+    for(const p of rows){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(p.chain)}</td>
+        <td>${esc(p.project)}</td>
+        <td>${esc(p.poolMeta || p.pool || '')}</td>
+        <td><span class="pill">${esc(p.symbol||'')}</span></td>
+        <td>${fmtPct(p.apy)}</td>
+        <td>${fmtPct(p.apyBase)}</td>
+        <td>${fmtPct(p.apyReward)}</td>
+        <td>${fmtUsd(p.tvlUsd)}</td>
+        <td>${p.stablecoin? 'Stable' : 'Non-stable'}</td>
+      `;
+      frag.appendChild(tr);
+    }
+    els.tbody.appendChild(frag);
+  }
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])); }
+  function fmtPct(x){ const n=Number(x); return isFinite(n)? (n.toFixed(2)+'%') : ''; }
+  function fmtUsd(x){ const n=Number(x); if(!isFinite(n)) return ''; return n>=1e9? '$'+(n/1e9).toFixed(2)+'B' : n>=1e6? '$'+(n/1e6).toFixed(2)+'M' : '$'+Math.round(n).toLocaleString(); }
+
+  function buildContext(){
+    const rows = Array.from(els.tbody.querySelectorAll('tr'));
+    const lines = [];
+    for(const tr of rows){
+      const tds = tr.querySelectorAll('td');
+      if(!tds.length) continue;
+      const chain = tds[0].textContent.trim();
+      const project = tds[1].textContent.trim();
+      const pool = tds[2].textContent.trim();
+      const symbol = tds[3].textContent.trim();
+      const apy = tds[4].textContent.trim();
+      const base = tds[5].textContent.trim();
+      const reward = tds[6].textContent.trim();
+      const tvl = tds[7].textContent.trim();
+      const exposure = tds[8].textContent.trim();
+      lines.push(`- ${chain} | ${project} | ${pool} | ${symbol} | APY ${apy} (base ${base}, reward ${reward}) | TVL ${tvl} | ${exposure}`);
+      if(lines.length>=80) break;
+    }
+    return ['Yield Pools (for analysis):', ...lines].join('\n');
+  }
+
+  els.askBtn.addEventListener('click', analyze);
+  els.stopBtn.addEventListener('click', ()=>{ if(controller) controller.abort(); });
+
+  async function analyze(){
+    if(!key){ setStatus(els.dobbyState,'Enter your Dobby API key first.','warn'); return; }
+    const context = buildContext();
+    if(!context || context.indexOf('|')===-1){ setStatus(els.dobbyState,'Fetch yields first.','warn'); return; }
+
+    const q = (els.prompt.value||'').trim() || 'From these pools, identify safest vs riskiest opportunities. Recommend allocations, risk controls, and a 30/60/90-day plan.';
+
+    const systemPrompt = `You are Dobby, a DeFi yield strategist. Using the provided pool list, do the following
+1) Cluster pools by chain/exposure,
+2) Identify safest vs riskiest (with reasons),
+3) Suggest 2–3 conservative and 2 higher-risk plays,
+4) Propose risk controls (caps, stop rules, impermanent loss notes),
+5) Give a 30/60/90-day execution plan. Be concise and practical.`;
+
+    const body = {
+      model: DOBBY_MODEL,
+      max_tokens: 1600,
+      temperature: 0.6,
+      top_p: 1,
+      top_k: 40,
+      messages: [
+        { role:'system', content: systemPrompt },
+        { role:'user', content: q + '\n\n' + context }
+      ]
+    };
+
+    controller = new AbortController();
+    els.askBtn.disabled = true; els.stopBtn.disabled = false; setStatus(els.dobbyState,'Asking Dobby…','');
+
+    try{
+      const res = await fetch(FIREWORKS_ENDPOINT, {
+        method:'POST',
+        headers:{ 'Accept':'application/json', 'Content-Type':'application/json', 'Authorization':`Bearer ${key}` },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+      if(!res.ok){ const t = await res.text(); throw new Error(`HTTP ${res.status}: ${t}`); }
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content || JSON.stringify(data, null, 2);
+      els.insights.textContent = content;
+      els.insightMeta.textContent = new Date().toLocaleString();
+      setStatus(els.dobbyState,'','');
+    }catch(err){
+      els.insights.textContent = (err.name==='AbortError')? 'Cancelled.' : ('Error: '+err.message);
+      setStatus(els.dobbyState,'Error','err');
+    }finally{
+      els.askBtn.disabled = false; els.stopBtn.disabled = true; controller = null;
+    }
+  }
+})();
+</script>
+</body>
+</html>
